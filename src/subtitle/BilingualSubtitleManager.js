@@ -16,6 +16,17 @@ import {
   wrapWordsWithSpans,
 } from "./wordHover.js";
 
+const ensureSubtitleFontsLoaded = () => {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("kiss-subtitle-google-fonts")) return;
+  const link = document.createElement("link");
+  link.id = "kiss-subtitle-google-fonts";
+  link.rel = "stylesheet";
+  link.href =
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Rubik:wght@400;500;600&display=swap";
+  document.head.appendChild(link);
+};
+
 /**
  * @class BilingualSubtitleManager
  * @description 负责控制在 YouTube 原生视频播放器上悬浮渲染双语字幕，以及对字幕进行预翻译缓存管理的核心逻辑类
@@ -69,6 +80,8 @@ export class BilingualSubtitleManager {
       this.#triggerTranslations.bind(this),
       (setting.throttleTrans ?? 30) * 1000
     );
+
+    ensureSubtitleFontsLoaded();
 
     // 如果启用了悬浮背词/查词翻译功能，将所需 CSS 样式表写入 head
     if (this.#isHoverLookupEnabled()) {

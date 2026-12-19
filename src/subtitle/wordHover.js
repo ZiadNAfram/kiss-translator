@@ -21,8 +21,8 @@ export const addWordHoverStyles = () => {
     .kiss-word-hover {
       cursor: pointer;
       text-decoration: underline;
-      text-decoration-color: #38bdf8;
-      text-decoration-thickness: 2px;
+      text-decoration-color: #7dd3fc;
+      text-decoration-thickness: 1.5px;
       text-underline-offset: 3px;
     }
 
@@ -32,20 +32,20 @@ export const addWordHoverStyles = () => {
       user-select: text;
       -webkit-user-select: text;
       pointer-events: auto;
-      background: rgba(15, 23, 42, 0.94);
-      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f1f5f9;
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 14px;
+      padding: 10px 13px;
+      font-size: 13px;
       line-height: 1.5;
       z-index: 2147483647;
-      max-width: 320px;
+      max-width: 280px;
       word-wrap: break-word;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-family: "Inter", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif;
+      border: 0.5px solid rgba(255, 255, 255, 0.12);
+      font-family: "Inter", "Rubik", system-ui, -apple-system, sans-serif;
     }
 
     /* 气泡弹窗头部（包含单词名和关闭按钮） */
@@ -53,122 +53,133 @@ export const addWordHoverStyles = () => {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
-      font-weight: bold;
-      font-size: 16px;
-      color: #4fc3f7;
+      margin-bottom: 5px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
     }
 
     /* 关闭气泡弹窗的 X 按钮 */
     .kiss-word-tooltip-close {
       background: none;
       border: none;
-      color: #aaa;
+      color: #94a3b8;
       cursor: pointer;
-      font-size: 18px;
+      font-size: 16px;
       padding: 0;
-      margin-left: 10px;
-      width: 24px;
-      height: 24px;
+      margin-left: 8px;
+      width: 20px;
+      height: 20px;
       display: flex;
       align-items: center;
       justify-content: center;
+      border-radius: 6px;
     }
 
     .kiss-word-tooltip-close:hover {
-      color: white;
+      color: #f8fafc;
       background: rgba(255, 255, 255, 0.1);
-      border-radius: 50%;
     }
 
     /* 释义加载中状态文案 */
     .kiss-word-loading {
-      color: #bbb;
-      font-style: italic;
+      color: #94a3b8;
+      font-size: 12px;
     }
 
     /* 单词词性释义行 */
     .kiss-word-definition {
-      margin: 4px 0;
+      margin: 3px 0;
+      color: #cbd5e1;
+      line-height: 1.45;
     }
 
     /* 词性前缀标记（如 n. / v. 等） */
     .kiss-word-pos {
-      color: #4fc3f7;
-      font-weight: bold;
+      color: #7dd3fc;
+      font-weight: 600;
     }
 
     /* 音标字符样式 */
     .kiss-word-phonetic {
-      color: #bbb;
-      font-style: italic;
-      margin-right: 10px;
+      color: #94a3b8;
+      font-size: 12px;
+      margin-bottom: 4px;
+      margin-right: 8px;
     }
 
     /* 例句包裹区 */
     .kiss-word-example {
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid #444;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 0.5px solid rgba(255, 255, 255, 0.1);
     }
 
     .kiss-word-example-title {
-      font-weight: bold;
-      margin-bottom: 5px;
+      font-weight: 600;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
     }
 
     /* 例句英文正文 */
     .kiss-word-example-sentence {
-      margin-bottom: 3px;
+      margin-bottom: 2px;
+      color: #e2e8f0;
     }
 
     /* 例句中文翻译 */
     .kiss-word-example-translation {
-      color: #bbb;
+      color: #94a3b8;
       font-style: italic;
     }
 
     /* 翻译语言方向徽章 */
     .kiss-word-lang-badge {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 500;
       color: #94a3b8;
       margin-left: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
     }
 
     .kiss-word-translation {
+      font-family: "Rubik", "Inter", system-ui, sans-serif;
       font-size: 15px;
       font-weight: 500;
-      line-height: 1.55;
-      color: #fef3c7;
+      line-height: 1.5;
+      color: #f8fafc;
       margin-top: 2px;
       unicode-bidi: plaintext;
     }
 
     .kiss-word-dict-section {
       margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 13px;
-      color: #e2e8f0;
+      padding-top: 7px;
+      border-top: 0.5px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      color: #cbd5e1;
     }
 
     .kiss-word-dict-pos {
       display: inline-block;
-      color: #38bdf8;
+      color: #7dd3fc;
       font-weight: 600;
-      font-size: 11px;
+      font-size: 10px;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-right: 6px;
+      letter-spacing: 0.05em;
+      margin-right: 5px;
     }
 
     .kiss-word-dict-example {
       color: #94a3b8;
       font-style: italic;
-      font-size: 12px;
+      font-size: 11.5px;
       margin-top: 2px;
     }
   `;
