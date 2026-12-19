@@ -512,12 +512,21 @@ export class WordTooltipController {
       });
 
       if (this.tooltipEl) {
-        this.tooltipEl.innerHTML =
-          trustedTypesHelper.createHTML(`<div class="kiss-word-tooltip-header">
-        <span>${word}</span>
-        <button class="kiss-word-tooltip-close" type="button">×</button>
-      </div>
-      <div class="kiss-word-definition">Failed to load definition</div>`);
+        const header = document.createElement("div");
+        header.className = "kiss-word-tooltip-header";
+        const wordSpan = document.createElement("span");
+        wordSpan.textContent = word;
+        const closeBtn = document.createElement("button");
+        closeBtn.className = "kiss-word-tooltip-close";
+        closeBtn.type = "button";
+        closeBtn.textContent = "×";
+        header.appendChild(wordSpan);
+        header.appendChild(closeBtn);
+        const errDiv = document.createElement("div");
+        errDiv.className = "kiss-word-definition";
+        errDiv.textContent =
+          error?.message || "Failed to load definition";
+        this.tooltipEl.replaceChildren(header, errDiv);
         this.#addFavoriteButton(word, { timestamp });
       }
     }

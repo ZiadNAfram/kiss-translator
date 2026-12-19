@@ -76,12 +76,28 @@ export class BilingualSubtitleManager {
       this.#wordTooltipController = new WordTooltipController({
         getVideoContainer: () => this.#videoEl.parentElement?.parentElement,
         getTimestamp: () => this.#getCurrentSubtitleStartTime(),
-        getTranslationConfig: () => ({
-          apiSetting: this.#setting.apiSetting,
-          fromLang: this.#setting.fromLang || "auto",
-          toLang: this.#setting.toLang,
-          translateVariants: this.#setting.translateVariants ?? true,
-        }),
+        getTranslationConfig: () => {
+          const selectedApi =
+            availableApiForScene(
+              this.#setting,
+              this.#setting.transApis || [],
+              "translate"
+            ) ||
+            (!this.#setting.transApis && this.#setting.apiSetting);
+          const apiSetting = selectedApi
+            ? resolveApiPromptSettings(
+                withScenePrompt(selectedApi, this.#setting),
+                this.#setting.prompts,
+                this.#setting
+              )
+            : this.#setting.apiSetting;
+          return {
+            apiSetting,
+            fromLang: this.#setting.fromLang || "auto",
+            toLang: this.#setting.toLang,
+            translateVariants: this.#setting.translateVariants ?? true,
+          };
+        },
         closeDelay: this.#setting.hoverLookupCloseDelay,
         onClose: ({ relatedTarget }) =>
           this.#restoreHoverPlayback(relatedTarget),
