@@ -170,9 +170,30 @@ export function wrapWordsWithSpans(text) {
 const normalizeMatchToken = (value) =>
   String(value || "")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u0640]/g, "")
     .toLowerCase()
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
     .replace(/[^\p{L}\p{N}]+/gu, "");
+
+const stripArabicPrefix = (token) => {
+  if (!/[\u0600-\u06FF]/.test(token)) return token;
+  const stripped = token.replace(/^(?:وال|بال|كال|فال|لل|ال|[وفبكل])/, "");
+  return stripped.length >= 2 ? stripped : token;
+};
+
+const tokensMatch = (a, b) => {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const sa = stripArabicPrefix(a);
+  const sb = stripArabicPrefix(b);
+  if (sa === sb) return true;
+  if (sa.length >= 4 && sb.length >= 4 && (sa.startsWith(sb) || sb.startsWith(sa))) {
+    return true;
+  }
+  return false;
+};
 
 const isChineseLang = (lang) =>
   typeof lang === "string" && /^zh(?:-|$)/i.test(lang.trim());
@@ -282,13 +303,7 @@ export class WordTooltipController {
     oppositeLine.querySelectorAll(".kiss-subtitle-word").forEach((span) => {
       const spanToken = normalizeMatchToken(span.dataset.word || span.textContent);
       if (!spanToken) return;
-      const isMatch = targetTokens.some(
-        (tok) =>
-          spanToken === tok ||
-          (spanToken.length >= 4 &&
-            tok.length >= 4 &&
-            (spanToken.startsWith(tok) || tok.startsWith(spanToken)))
-      );
+      const isMatch = targetTokens.some((tok) => tokensMatch(spanToken, tok));
       if (isMatch) {
         span.classList.add("kiss-word-match");
         matched.push(span);
