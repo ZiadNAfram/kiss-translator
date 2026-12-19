@@ -21,17 +21,9 @@ export const addWordHoverStyles = () => {
     .kiss-word-hover {
       cursor: pointer;
       text-decoration: underline;
-      text-decoration-color: #4fc3f7;
+      text-decoration-color: #38bdf8;
       text-decoration-thickness: 2px;
-    }
-
-    /* 对照行中匹配到的对应词高亮 */
-    .kiss-word-match {
-      background: rgba(79, 195, 247, 0.25);
-      border-radius: 3px;
-      text-decoration: underline;
-      text-decoration-color: #4fc3f7;
-      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
     }
 
     /* 查词气泡弹窗主体样式 */
@@ -40,18 +32,20 @@ export const addWordHoverStyles = () => {
       user-select: text;
       -webkit-user-select: text;
       pointer-events: auto;
-      background: rgba(0, 0, 0, 0.9);
-      color: white;
-      border-radius: 6px;
-      padding: 12px;
+      background: rgba(15, 23, 42, 0.94);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 12px 14px;
       font-size: 14px;
+      line-height: 1.5;
       z-index: 2147483647;
-      max-width: 300px;
+      max-width: 320px;
       word-wrap: break-word;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-      backdrop-filter: blur(4px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-family: Arial, sans-serif;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-family: "Inter", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif;
     }
 
     /* 气泡弹窗头部（包含单词名和关闭按钮） */
@@ -146,8 +140,35 @@ export const addWordHoverStyles = () => {
 
     .kiss-word-translation {
       font-size: 15px;
-      line-height: 1.5;
-      color: #f8fafc;
+      font-weight: 500;
+      line-height: 1.55;
+      color: #fef3c7;
+      margin-top: 2px;
+      unicode-bidi: plaintext;
+    }
+
+    .kiss-word-dict-section {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+
+    .kiss-word-dict-pos {
+      display: inline-block;
+      color: #38bdf8;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 6px;
+    }
+
+    .kiss-word-dict-example {
+      color: #94a3b8;
+      font-style: italic;
+      font-size: 12px;
       margin-top: 2px;
     }
   `;
@@ -167,36 +188,42 @@ export function wrapWordsWithSpans(text) {
   );
 }
 
-const normalizeMatchToken = (value) =>
-  String(value || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u0640]/g, "")
-    .toLowerCase()
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/[^\p{L}\p{N}]+/gu, "");
-
-const stripArabicPrefix = (token) => {
-  if (!/[\u0600-\u06FF]/.test(token)) return token;
-  const stripped = token.replace(/^(?:وال|بال|كال|فال|لل|ال|[وفبكل])/, "");
-  return stripped.length >= 2 ? stripped : token;
-};
-
-const tokensMatch = (a, b) => {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const sa = stripArabicPrefix(a);
-  const sb = stripArabicPrefix(b);
-  if (sa === sb) return true;
-  if (sa.length >= 4 && sb.length >= 4 && (sa.startsWith(sb) || sb.startsWith(sa))) {
-    return true;
-  }
-  return false;
-};
-
 const isChineseLang = (lang) =>
   typeof lang === "string" && /^zh(?:-|$)/i.test(lang.trim());
+
+const isEnglishLang = (lang) =>
+  typeof lang === "string" && /^en(?:-|$)/i.test(lang.trim());
+
+const fetchFreeDictEntry = async (word, fromLang) => {
+  if (!isEnglishLang(fromLang) && !/^[a-zA-Z'’-]+$/.test(word)) return null;
+  try {
+    const res = await fetch(
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const entry = Array.isArray(data) ? data[0] : null;
+    if (!entry) return null;
+    const phonetic =
+      entry.phonetic ||
+      entry.phonetics?.find((p) => p?.text)?.text ||
+      "";
+    const defs = [];
+    for (const meaning of entry.meanings || []) {
+      const firstDef = meaning.definitions?.[0];
+      if (!firstDef?.definition) continue;
+      defs.push({
+        pos: meaning.partOfSpeech || "",
+        definition: firstDef.definition,
+        example: firstDef.example || "",
+      });
+      if (defs.length >= 2) break;
+    }
+    return defs.length || phonetic ? { phonetic, defs } : null;
+  } catch {
+    return null;
+  }
+};
 
 export class WordTooltipController {
   constructor({
@@ -219,7 +246,6 @@ export class WordTooltipController {
     this.openTimeout = null;
     this.closeTimeout = null;
     this.activeWordEl = null;
-    this.matchedWordEls = [];
     this.currentWord = null;
     this.inTooltip = false;
     this.destroyed = false;
@@ -275,47 +301,9 @@ export class WordTooltipController {
     this.openTimeout = this.closeTimeout = null;
   }
 
-  #clearMatchedWords() {
-    this.matchedWordEls.forEach((el) => el.classList.remove("kiss-word-match"));
-    this.matchedWordEls = [];
-  }
-
-  #highlightMatchingWords(sourceEl, translatedText) {
-    this.#clearMatchedWords();
-    if (!sourceEl || !translatedText) return;
-    const lineEl = sourceEl.closest?.("[data-kiss-line]");
-    const container = lineEl?.parentElement;
-    if (!container) return;
-    const oppositeRole =
-      lineEl.dataset.kissLine === "translation" ? "origin" : "translation";
-    const oppositeLine = container.querySelector(
-      `[data-kiss-line="${oppositeRole}"]`
-    );
-    if (!oppositeLine) return;
-
-    const targetTokens = String(translatedText)
-      .split(/\s+/)
-      .map(normalizeMatchToken)
-      .filter((t) => t.length >= 2);
-    if (!targetTokens.length) return;
-
-    const matched = [];
-    oppositeLine.querySelectorAll(".kiss-subtitle-word").forEach((span) => {
-      const spanToken = normalizeMatchToken(span.dataset.word || span.textContent);
-      if (!spanToken) return;
-      const isMatch = targetTokens.some((tok) => tokensMatch(spanToken, tok));
-      if (isMatch) {
-        span.classList.add("kiss-word-match");
-        matched.push(span);
-      }
-    });
-    this.matchedWordEls = matched;
-  }
-
   clearHoverState() {
     this.activeWordEl?.classList.remove("kiss-word-hover");
     this.activeWordEl = null;
-    this.#clearMatchedWords();
     this.hideWordTooltip();
   }
 
@@ -323,7 +311,6 @@ export class WordTooltipController {
     const target = event.currentTarget;
     this.#cancelTimers();
     this.activeWordEl?.classList.remove("kiss-word-hover");
-    this.#clearMatchedWords();
     target.classList.add("kiss-word-hover");
     this.activeWordEl = target;
     if (this.isOpen && this.currentWord === target.dataset.word) return;
@@ -332,7 +319,6 @@ export class WordTooltipController {
       this.openTimeout = null;
       void this.showWordTooltip(target.dataset.word, {
         timestamp: getTimestamp?.() ?? 0,
-        sourceEl: target,
         lineRole,
       });
     }, 300);
@@ -436,26 +422,29 @@ export class WordTooltipController {
             ? transConfig.fromLang
             : transConfig.toLang;
 
-        const res = await apiTranslate({
-          text: word,
-          fromLang: effectiveFrom,
-          toLang: effectiveTo,
-          apiSetting: transConfig.apiSetting,
-          useCache: true,
-          translateVariants: transConfig.translateVariants ?? true,
-        });
+        const [res, dictEntry] = await Promise.all([
+          apiTranslate({
+            text: word,
+            fromLang: effectiveFrom,
+            toLang: effectiveTo,
+            apiSetting: transConfig.apiSetting,
+            useCache: true,
+            translateVariants: transConfig.translateVariants ?? true,
+          }),
+          fetchFreeDictEntry(word, effectiveFrom),
+        ]);
         if (!current()) return;
 
         const translated = res?.trText?.trim() || "";
         const wordData = {
           timestamp,
-          phonetic: "",
+          phonetic: dictEntry?.phonetic || "",
           definition: translated,
           examples: [],
         };
         this.#dispatchAddWord({
           word,
-          phonetic: "",
+          phonetic: dictEntry?.phonetic || "",
           definition: translated,
           examples: [],
           timestamp,
@@ -469,11 +458,9 @@ export class WordTooltipController {
           translated,
           effectiveFrom,
           effectiveTo,
-          wordData
+          wordData,
+          dictEntry
         );
-        if (translated && sourceEl) {
-          this.#highlightMatchingWords(sourceEl, translated);
-        }
         return;
       }
 
@@ -534,7 +521,6 @@ export class WordTooltipController {
 
   hideWordTooltip(relatedTarget = null) {
     this.#cancelTimers();
-    this.#clearMatchedWords();
     const wasOpen = !!this.tooltipEl;
     this.tooltipEl?.remove();
     this.tooltipEl = null;
@@ -543,13 +529,21 @@ export class WordTooltipController {
     if (wasOpen && !this.destroyed) this.onClose({ relatedTarget });
   }
 
-  #renderTranslationResult(word, translated, fromLang, toLang, wordData) {
+  #renderTranslationResult(
+    word,
+    translated,
+    fromLang,
+    toLang,
+    wordData,
+    dictEntry = null
+  ) {
     if (!this.tooltipEl) return;
     const header = document.createElement("div");
     header.className = "kiss-word-tooltip-header";
 
     const titleWrap = document.createElement("span");
     const wordSpan = document.createElement("span");
+    wordSpan.dir = "auto";
     wordSpan.textContent = word;
     titleWrap.appendChild(wordSpan);
 
@@ -568,13 +562,50 @@ export class WordTooltipController {
     header.appendChild(titleWrap);
     header.appendChild(closeBtn);
 
+    const nodes = [header];
+
+    if (dictEntry?.phonetic) {
+      const ph = document.createElement("div");
+      ph.className = "kiss-word-phonetic";
+      ph.textContent = dictEntry.phonetic;
+      nodes.push(ph);
+    }
+
     const body = document.createElement("div");
+    body.dir = "auto";
     body.className = translated
       ? "kiss-word-translation"
       : "kiss-word-definition";
     body.textContent = translated || "No translation found";
+    nodes.push(body);
 
-    this.tooltipEl.replaceChildren(header, body);
+    if (dictEntry?.defs?.length) {
+      const section = document.createElement("div");
+      section.className = "kiss-word-dict-section";
+      for (const item of dictEntry.defs) {
+        const row = document.createElement("div");
+        row.className = "kiss-word-definition";
+        if (item.pos) {
+          const pos = document.createElement("span");
+          pos.className = "kiss-word-dict-pos";
+          pos.textContent = item.pos;
+          row.appendChild(pos);
+        }
+        const defText = document.createElement("span");
+        defText.textContent = item.definition;
+        row.appendChild(defText);
+        if (item.example) {
+          const ex = document.createElement("div");
+          ex.className = "kiss-word-dict-example";
+          ex.textContent = `“${item.example}”`;
+          row.appendChild(ex);
+        }
+        section.appendChild(row);
+      }
+      nodes.push(section);
+    }
+
+    this.tooltipEl.replaceChildren(...nodes);
     this.#addFavoriteButton(word, wordData);
   }
 
