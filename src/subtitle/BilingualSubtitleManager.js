@@ -76,6 +76,12 @@ export class BilingualSubtitleManager {
       this.#wordTooltipController = new WordTooltipController({
         getVideoContainer: () => this.#videoEl.parentElement?.parentElement,
         getTimestamp: () => this.#getCurrentSubtitleStartTime(),
+        getTranslationConfig: () => ({
+          apiSetting: this.#setting.apiSetting,
+          fromLang: this.#setting.fromLang || "auto",
+          toLang: this.#setting.toLang,
+          translateVariants: this.#setting.translateVariants ?? true,
+        }),
         closeDelay: this.#setting.hoverLookupCloseDelay,
         onClose: ({ relatedTarget }) =>
           this.#restoreHoverPlayback(relatedTarget),
@@ -619,6 +625,7 @@ export class BilingualSubtitleManager {
     if (subtitle) {
       // 1. 创建字幕原文 (text) 显示节点
       const p1 = document.createElement("p");
+      p1.dataset.kissLine = "origin";
       p1.style.cssText = this.#setting.originStyle;
       p1.style.margin = "0";
 
@@ -636,6 +643,7 @@ export class BilingualSubtitleManager {
 
       // 2. 创建字幕译文 (translation) 显示节点
       const p2 = document.createElement("p");
+      p2.dataset.kissLine = "translation";
       p2.style.cssText = this.#setting.translationStyle;
       p2.style.margin = "0";
       if (isHoverLookupEnabled) {

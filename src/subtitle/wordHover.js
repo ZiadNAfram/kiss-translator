@@ -1,4 +1,4 @@
-import { apiMicrosoftDict } from "../apis/index.js";
+import { apiMicrosoftDict, apiTranslate } from "../apis/index.js";
 import { normalizeHoverLookupCloseDelay } from "./modes";
 import { logger } from "../libs/log.js";
 import { trustedTypesHelper } from "../libs/trustedTypes.js";
@@ -20,6 +20,15 @@ export const addWordHoverStyles = () => {
     /* 鼠标 hover 的单词样式：呈现下划线，指示可点击查词 */
     .kiss-word-hover {
       cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: #4fc3f7;
+      text-decoration-thickness: 2px;
+    }
+
+    /* 对照行中匹配到的对应词高亮 */
+    .kiss-word-match {
+      background: rgba(79, 195, 247, 0.25);
+      border-radius: 3px;
       text-decoration: underline;
       text-decoration-color: #4fc3f7;
       text-decoration-thickness: 2px;
@@ -124,6 +133,23 @@ export const addWordHoverStyles = () => {
       color: #bbb;
       font-style: italic;
     }
+
+    /* 翻译语言方向徽章 */
+    .kiss-word-lang-badge {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+      margin-left: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kiss-word-translation {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #f8fafc;
+      margin-top: 2px;
+    }
   `;
   document.head.appendChild(style);
 };
@@ -136,15 +162,26 @@ export const addWordHoverStyles = () => {
  */
 export function wrapWordsWithSpans(text) {
   return String(text || "").replace(
-    /\b([a-zA-Z]+(?:'[a-zA-Z]+)?)\b/g,
+    /(\p{L}+(?:['’]\p{L}+)*)/gu,
     '<span class="kiss-subtitle-word" data-word="$1">$1</span>'
   );
 }
+
+const normalizeMatchToken = (value) =>
+  String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+
+const isChineseLang = (lang) =>
+  typeof lang === "string" && /^zh(?:-|$)/i.test(lang.trim());
 
 export class WordTooltipController {
   constructor({
     getVideoContainer,
     getTimestamp,
+    getTranslationConfig = null,
     autoFavWord = false,
     i18n = (key, defaultText = key) => defaultText,
     closeDelay = 2,
@@ -152,6 +189,7 @@ export class WordTooltipController {
   }) {
     this.getVideoContainer = getVideoContainer;
     this.getTimestamp = getTimestamp;
+    this.getTranslationConfig = getTranslationConfig;
     this.autoFavWord = autoFavWord;
     this.i18n = i18n;
     this.closeDelayMs = normalizeHoverLookupCloseDelay(closeDelay) * 1000;
@@ -160,6 +198,7 @@ export class WordTooltipController {
     this.openTimeout = null;
     this.closeTimeout = null;
     this.activeWordEl = null;
+    this.matchedWordEls = [];
     this.currentWord = null;
     this.inTooltip = false;
     this.destroyed = false;
@@ -215,9 +254,53 @@ export class WordTooltipController {
     this.openTimeout = this.closeTimeout = null;
   }
 
+  #clearMatchedWords() {
+    this.matchedWordEls.forEach((el) => el.classList.remove("kiss-word-match"));
+    this.matchedWordEls = [];
+  }
+
+  #highlightMatchingWords(sourceEl, translatedText) {
+    this.#clearMatchedWords();
+    if (!sourceEl || !translatedText) return;
+    const lineEl = sourceEl.closest?.("[data-kiss-line]");
+    const container = lineEl?.parentElement;
+    if (!container) return;
+    const oppositeRole =
+      lineEl.dataset.kissLine === "translation" ? "origin" : "translation";
+    const oppositeLine = container.querySelector(
+      `[data-kiss-line="${oppositeRole}"]`
+    );
+    if (!oppositeLine) return;
+
+    const targetTokens = String(translatedText)
+      .split(/\s+/)
+      .map(normalizeMatchToken)
+      .filter((t) => t.length >= 2);
+    if (!targetTokens.length) return;
+
+    const matched = [];
+    oppositeLine.querySelectorAll(".kiss-subtitle-word").forEach((span) => {
+      const spanToken = normalizeMatchToken(span.dataset.word || span.textContent);
+      if (!spanToken) return;
+      const isMatch = targetTokens.some(
+        (tok) =>
+          spanToken === tok ||
+          (spanToken.length >= 4 &&
+            tok.length >= 4 &&
+            (spanToken.startsWith(tok) || tok.startsWith(spanToken)))
+      );
+      if (isMatch) {
+        span.classList.add("kiss-word-match");
+        matched.push(span);
+      }
+    });
+    this.matchedWordEls = matched;
+  }
+
   clearHoverState() {
     this.activeWordEl?.classList.remove("kiss-word-hover");
     this.activeWordEl = null;
+    this.#clearMatchedWords();
     this.hideWordTooltip();
   }
 
@@ -225,13 +308,17 @@ export class WordTooltipController {
     const target = event.currentTarget;
     this.#cancelTimers();
     this.activeWordEl?.classList.remove("kiss-word-hover");
+    this.#clearMatchedWords();
     target.classList.add("kiss-word-hover");
     this.activeWordEl = target;
     if (this.isOpen && this.currentWord === target.dataset.word) return;
+    const lineRole = target.closest?.("[data-kiss-line]")?.dataset.kissLine;
     this.openTimeout = setTimeout(() => {
       this.openTimeout = null;
       void this.showWordTooltip(target.dataset.word, {
         timestamp: getTimestamp?.() ?? 0,
+        sourceEl: target,
+        lineRole,
       });
     }, 300);
   }
@@ -255,7 +342,10 @@ export class WordTooltipController {
       );
   }
 
-  async showWordTooltip(word, { timestamp = 0 } = {}) {
+  async showWordTooltip(
+    word,
+    { timestamp = 0, sourceEl = null, lineRole = null } = {}
+  ) {
     if (this.destroyed) return;
     this.#cancelTimers();
     this.tooltipEl?.remove();
@@ -314,6 +404,64 @@ export class WordTooltipController {
     (document.fullscreenElement || document.body).appendChild(this.tooltipEl);
 
     try {
+      const transConfig = this.getTranslationConfig?.();
+      const hasNonChineseTarget =
+        transConfig?.toLang && !isChineseLang(transConfig.toLang);
+
+      if (hasNonChineseTarget) {
+        const isFromTranslation = lineRole === "translation";
+        const effectiveFrom =
+          isFromTranslation && transConfig.toLang
+            ? transConfig.toLang
+            : transConfig.fromLang || "auto";
+        const effectiveTo =
+          isFromTranslation &&
+          transConfig.fromLang &&
+          transConfig.fromLang !== "auto"
+            ? transConfig.fromLang
+            : transConfig.toLang;
+
+        const res = await apiTranslate({
+          text: word,
+          fromLang: effectiveFrom,
+          toLang: effectiveTo,
+          apiSetting: transConfig.apiSetting,
+          useCache: true,
+          translateVariants: transConfig.translateVariants ?? true,
+        });
+        if (!current()) return;
+
+        const translated = res?.trText?.trim() || "";
+        const wordData = {
+          timestamp,
+          phonetic: "",
+          definition: translated,
+          examples: [],
+        };
+        this.#dispatchAddWord({
+          word,
+          phonetic: "",
+          definition: translated,
+          examples: [],
+          timestamp,
+        });
+        if (this.autoFavWord && translated) {
+          await saveFavoriteWordIfMissing(word, wordData);
+        }
+        if (!current()) return;
+        this.#renderTranslationResult(
+          word,
+          translated,
+          effectiveFrom,
+          effectiveTo,
+          wordData
+        );
+        if (translated && sourceEl) {
+          this.#highlightMatchingWords(sourceEl, translated);
+        }
+        return;
+      }
+
       const dictResult = await apiMicrosoftDict(word);
       if (!current()) return;
       const { phonetic, definition, examples } =
@@ -362,12 +510,48 @@ export class WordTooltipController {
 
   hideWordTooltip(relatedTarget = null) {
     this.#cancelTimers();
+    this.#clearMatchedWords();
     const wasOpen = !!this.tooltipEl;
     this.tooltipEl?.remove();
     this.tooltipEl = null;
     this.currentWord = null;
     this.inTooltip = false;
     if (wasOpen && !this.destroyed) this.onClose({ relatedTarget });
+  }
+
+  #renderTranslationResult(word, translated, fromLang, toLang, wordData) {
+    if (!this.tooltipEl) return;
+    const header = document.createElement("div");
+    header.className = "kiss-word-tooltip-header";
+
+    const titleWrap = document.createElement("span");
+    const wordSpan = document.createElement("span");
+    wordSpan.textContent = word;
+    titleWrap.appendChild(wordSpan);
+
+    if (fromLang && toLang && fromLang !== "auto") {
+      const badge = document.createElement("span");
+      badge.className = "kiss-word-lang-badge";
+      badge.textContent = `${fromLang} → ${toLang}`;
+      titleWrap.appendChild(badge);
+    }
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "kiss-word-tooltip-close";
+    closeBtn.type = "button";
+    closeBtn.textContent = "×";
+
+    header.appendChild(titleWrap);
+    header.appendChild(closeBtn);
+
+    const body = document.createElement("div");
+    body.className = translated
+      ? "kiss-word-translation"
+      : "kiss-word-definition";
+    body.textContent = translated || "No translation found";
+
+    this.tooltipEl.replaceChildren(header, body);
+    this.#addFavoriteButton(word, wordData);
   }
 
   #extractDictionaryData(dictResult) {
