@@ -238,11 +238,12 @@ export class BilingualSubtitleManager {
         );
       }
 
+      const minBottomAboveControls = (controlBarHeight || 48) + 12;
       const shouldFloatAboveControlBar =
-        baseBottomWhenControlsHidden < controlBarHeight * 2;
+        baseBottomWhenControlsHidden < minBottomAboveControls;
       const bottom = clampBaseBottom(
         !isHidden && shouldFloatAboveControlBar
-          ? baseBottomWhenControlsHidden + controlBarHeight
+          ? minBottomAboveControls
           : baseBottomWhenControlsHidden
       );
 
@@ -250,11 +251,18 @@ export class BilingualSubtitleManager {
     };
 
     this.#syncPaperBottomAfterDrag = (draggedBottom) => {
-      baseBottomWhenControlsHidden = clampBaseBottom(draggedBottom);
+      const clampedDragged = clampBaseBottom(draggedBottom);
+      const isHidden = player.classList.contains("ytp-autohide");
+      baseBottomWhenControlsHidden = clampedDragged;
       if (rememberPosition && player.clientHeight > 0) {
         positionRatio = baseBottomWhenControlsHidden / player.clientHeight;
         this.#setting.positionRatio = positionRatio;
         this.#setting.onSubtitlePositionChange?.(positionRatio);
+      }
+      if (!isHidden) {
+        lastControlBarHiddenState = false;
+        this.#paperEl.style.bottom = `${clampedDragged}px`;
+        return;
       }
       syncPaperElBottom({ force: true });
     };
