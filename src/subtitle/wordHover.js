@@ -330,6 +330,7 @@ export class WordTooltipController {
       this.openTimeout = null;
       void this.showWordTooltip(target.dataset.word, {
         timestamp: getTimestamp?.() ?? 0,
+        sourceEl: target,
         lineRole,
       });
     }, 300);
@@ -396,24 +397,11 @@ export class WordTooltipController {
       `<div class="kiss-word-tooltip-header"><span>${word}</span><button class="kiss-word-tooltip-close" type="button">×</button></div><div class="kiss-word-loading">Looking up...</div>`
     );
 
-    const videoContainer = this.getVideoContainer?.();
-    if (videoContainer) {
-      const containerRect = videoContainer.getBoundingClientRect();
-      const tooltipWidth = 300;
-      const tooltipHeight = 400;
-
-      const left = containerRect.right - tooltipWidth - 45;
-      const top = containerRect.top + 20;
-
-      const maxLeft = window.innerWidth - tooltipWidth - 10;
-      this.tooltipEl.style.left = Math.min(maxLeft, Math.max(10, left)) + "px";
-      this.tooltipEl.style.top = Math.max(10, top) + "px";
-      this.tooltipEl.style.maxWidth = tooltipWidth + "px";
-      this.tooltipEl.style.maxHeight = tooltipHeight + "px";
-      this.tooltipEl.style.overflow = "auto";
-    }
-
+    this.tooltipEl.style.maxWidth = "280px";
+    this.tooltipEl.style.maxHeight = "320px";
+    this.tooltipEl.style.overflow = "auto";
     (document.fullscreenElement || document.body).appendChild(this.tooltipEl);
+    this.#positionTooltip(sourceEl);
 
     try {
       const transConfig = this.getTranslationConfig?.();
@@ -472,6 +460,7 @@ export class WordTooltipController {
           wordData,
           dictEntry
         );
+        this.#positionTooltip(sourceEl);
         return;
       }
 
@@ -527,6 +516,43 @@ export class WordTooltipController {
         this.tooltipEl.replaceChildren(header, errDiv);
         this.#addFavoriteButton(word, { timestamp });
       }
+    }
+  }
+
+  #positionTooltip(sourceEl) {
+    if (!this.tooltipEl) return;
+    const tooltipRect = this.tooltipEl.getBoundingClientRect();
+    const tooltipWidth = tooltipRect.width || 240;
+    const tooltipHeight = tooltipRect.height || 64;
+    const gap = 10;
+    const margin = 10;
+
+    if (sourceEl?.isConnected) {
+      const wordRect = sourceEl.getBoundingClientRect();
+      const centeredLeft = wordRect.left + wordRect.width / 2 - tooltipWidth / 2;
+      const maxLeft = window.innerWidth - tooltipWidth - margin;
+      const left = Math.min(maxLeft, Math.max(margin, centeredLeft));
+
+      let top = wordRect.top - tooltipHeight - gap;
+      if (top < margin) {
+        top = Math.min(
+          window.innerHeight - tooltipHeight - margin,
+          wordRect.bottom + gap
+        );
+      }
+      this.tooltipEl.style.left = `${left}px`;
+      this.tooltipEl.style.top = `${Math.max(margin, top)}px`;
+      return;
+    }
+
+    const videoContainer = this.getVideoContainer?.();
+    if (videoContainer) {
+      const containerRect = videoContainer.getBoundingClientRect();
+      const left = containerRect.right - tooltipWidth - 24;
+      const top = containerRect.top + 20;
+      const maxLeft = window.innerWidth - tooltipWidth - margin;
+      this.tooltipEl.style.left = `${Math.min(maxLeft, Math.max(margin, left))}px`;
+      this.tooltipEl.style.top = `${Math.max(margin, top)}px`;
     }
   }
 
